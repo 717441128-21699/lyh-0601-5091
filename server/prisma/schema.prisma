@@ -1,0 +1,243 @@
+// 运动康复与物理治疗管理系统 - 数据库模型 (SQLite兼容版)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(uuid())
+  phone         String   @unique
+  password      String
+  name          String
+  avatar        String?
+  gender        String?
+  age           Int?
+  height        Float?
+  weight        Float?
+  role          String   @default("USER")
+  memberLevel   String   @default("NORMAL")
+  memberDays    Int      @default(0)
+  continuousDays Int     @default(0)
+  lastCheckIn   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now())
+
+  medicalHistories MedicalHistory[]
+  diagnoses        Diagnosis[]
+  rehabPlans       RehabPlan[]
+  checkIns         CheckIn[]
+  assessments      Assessment[]
+  appointments     Appointment[]   @relation("UserAppointments")
+  questions        Question[]
+  notifications    Notification[]
+}
+
+model Therapist {
+  id            String   @id @default(uuid())
+  phone         String   @unique
+  password      String
+  name          String
+  avatar        String?
+  title         String
+  specialty     String
+  description   String?
+  level         String   @default("JUNIOR")
+  rating        Float    @default(5.0)
+  reviewCount   Int      @default(0)
+  role          String   @default("THERAPIST")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now())
+
+  schedules     TherapistSchedule[]
+  rehabPlans    RehabPlan[]
+  checkInReviews CheckInReview[]
+  answers       Answer[]
+  appointments  Appointment[]   @relation("TherapistAppointments")
+}
+
+model MedicalHistory {
+  id            String   @id @default(uuid())
+  userId        String
+  injuryType    String
+  injuryDate    DateTime
+  injuryPart    String
+  severity      String
+  description   String
+  treatmentHistory String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now())
+
+  user          User     @relation(fields: [userId], references: [id])
+}
+
+model Diagnosis {
+  id            String   @id @default(uuid())
+  userId        String
+  hospital      String
+  doctor        String
+  diagnosisDate DateTime
+  diagnosisContent String
+  prescription  String?
+  reportImage   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now())
+
+  user          User     @relation(fields: [userId], references: [id])
+}
+
+model RehabPlan {
+  id            String   @id @default(uuid())
+  userId        String
+  therapistId   String?
+  status        String   @default("PENDING")
+  startDate     DateTime
+  endDate       DateTime
+  goals         String
+  notes         String?
+  feedback      String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now())
+
+  user          User            @relation(fields: [userId], references: [id])
+  therapist     Therapist?      @relation(fields: [therapistId], references: [id])
+  dailyTasks    DailyTask[]
+  assessments   Assessment[]
+}
+
+model DailyTask {
+  id            String   @id @default(uuid())
+  planId        String
+  dayNumber     Int
+  exercises     String
+  reminderTime  String   @default("09:00")
+  isCompleted   Boolean  @default(false)
+
+  plan          RehabPlan @relation(fields: [planId], references: [id])
+  checkIns      CheckIn[]
+}
+
+model CheckIn {
+  id            String   @id @default(uuid())
+  userId        String
+  taskId        String
+  photos        String
+  status        String   @default("PENDING")
+  autoAnalysis  String?
+  correctionTip String?
+  checkInTime   DateTime @default(now())
+
+  user          User          @relation(fields: [userId], references: [id])
+  task          DailyTask     @relation(fields: [taskId], references: [id])
+  reviews       CheckInReview[]
+}
+
+model CheckInReview {
+  id            String   @id @default(uuid())
+  checkInId     String
+  therapistId   String
+  reviewContent String
+  correctionTip String?
+  createdAt     DateTime @default(now())
+
+  checkIn       CheckIn   @relation(fields: [checkInId], references: [id])
+  therapist     Therapist @relation(fields: [therapistId], references: [id])
+}
+
+model Assessment {
+  id            String   @id @default(uuid())
+  userId        String
+  planId        String
+  status        String   @default("PENDING")
+  assessmentDate DateTime?
+  painLevel     Int?
+  mobilityScore Int?
+  strengthScore Int?
+  notes         String?
+  suggestions   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now())
+
+  user          User      @relation(fields: [userId], references: [id])
+  plan          RehabPlan @relation(fields: [planId], references: [id])
+}
+
+model TherapistSchedule {
+  id            String   @id @default(uuid())
+  therapistId   String
+  date          DateTime
+  startTime     String
+  endTime       String
+  isAvailable   Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  therapist     Therapist @relation(fields: [therapistId], references: [id])
+}
+
+model Appointment {
+  id            String   @id @default(uuid())
+  userId        String
+  therapistId   String
+  scheduleId    String?
+  date          DateTime
+  startTime     String
+  endTime       String
+  status        String   @default("PENDING")
+  meetingUrl    String?
+  notes         String?
+  summary       String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now())
+
+  user          User      @relation("UserAppointments", fields: [userId], references: [id])
+  therapist     Therapist @relation("TherapistAppointments", fields: [therapistId], references: [id])
+}
+
+model Question {
+  id            String   @id @default(uuid())
+  userId        String
+  title         String
+  content       String
+  status        String   @default("OPEN")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now())
+
+  user          User     @relation(fields: [userId], references: [id])
+  answers       Answer[]
+}
+
+model Answer {
+  id            String   @id @default(uuid())
+  questionId    String
+  therapistId   String
+  content       String
+  createdAt     DateTime @default(now())
+
+  question      Question  @relation(fields: [questionId], references: [id])
+  therapist     Therapist @relation(fields: [therapistId], references: [id])
+}
+
+model Notification {
+  id            String   @id @default(uuid())
+  userId        String
+  type          String
+  title         String
+  content       String
+  isRead        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  user          User     @relation(fields: [userId], references: [id])
+}
+
+model MemberUpgradeLog {
+  id            String   @id @default(uuid())
+  userId        String
+  fromLevel     String
+  toLevel       String
+  reason        String
+  createdAt     DateTime @default(now())
+}
